@@ -1,0 +1,136 @@
+CREATE DATABASE IF NOT EXISTS Easy_Event
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
+
+USE Easy_Event;
+
+CREATE TABLE IF NOT EXISTS usuarios (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  nombre VARCHAR(80) NOT NULL,
+  apellido VARCHAR(80) NOT NULL,
+  correo VARCHAR(120) NOT NULL,
+  telefono VARCHAR(20) DEFAULT NULL,
+  creado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_usuarios_correo (correo)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+INSERT IGNORE INTO usuarios (nombre, apellido, correo, telefono) VALUES
+('Laura', 'Gómez', 'laura.gomez@example.com', '3001234567'),
+('Andrés', 'Martínez', 'andres.martinez@example.com', '3109876543'),
+('Valentina', 'Rojas', 'valentina.rojas@example.com', NULL);
+
+USE Easy_Event;
+
+-- 1. CLIENTES
+CREATE TABLE IF NOT EXISTS Clientes (
+    ClienteID INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    NombreCompleto VARCHAR(120) NOT NULL,
+    Telefono VARCHAR(20),
+    Email VARCHAR(120) NOT NULL UNIQUE,
+    Direccion VARCHAR(200)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 2. ROLES DEL PERSONAL
+CREATE TABLE IF NOT EXISTS RolesPersonal (
+    RolID INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    NombreRol VARCHAR(60) NOT NULL UNIQUE,
+    Descripcion VARCHAR(200)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 3. PERSONAL INTERNO
+CREATE TABLE IF NOT EXISTS PersonalInterno (
+    PersonalID INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    NombreCompleto VARCHAR(120) NOT NULL,
+    Email VARCHAR(120) NOT NULL UNIQUE,
+    Telefono VARCHAR(20),
+    Usuario VARCHAR(60) NOT NULL UNIQUE,
+    PasswordHash VARCHAR(255) NOT NULL,
+    RolID INT UNSIGNED NOT NULL,
+    Estado VARCHAR(20) NOT NULL DEFAULT 'Activo',
+    CreadoEn TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (RolID) REFERENCES RolesPersonal(RolID)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 4. SALONES Y LOCACIONES
+CREATE TABLE IF NOT EXISTS SalonesLocaciones (
+    SalonID INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    Nombre VARCHAR(120) NOT NULL,
+    Direccion VARCHAR(200) NOT NULL,
+    Capacidad INT UNSIGNED NOT NULL,
+    CostoBase DECIMAL(12,2) NOT NULL DEFAULT 0,
+    Estado VARCHAR(20) NOT NULL DEFAULT 'Disponible'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 5. CATÁLOGO DE SERVICIOS
+CREATE TABLE IF NOT EXISTS ServiciosCatalogo (
+    ServicioID INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    Nombre VARCHAR(120) NOT NULL,
+    Categoria VARCHAR(80),
+    Descripcion TEXT,
+    CostoUnitario DECIMAL(12,2) NOT NULL DEFAULT 0,
+    Estado VARCHAR(20) NOT NULL DEFAULT 'Activo'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 6. EVENTOS
+CREATE TABLE IF NOT EXISTS Eventos (
+    EventoID INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    NombreEvento VARCHAR(120) NOT NULL,
+    FechaEvento DATETIME NOT NULL,
+    NumeroInvitados INT UNSIGNED NOT NULL,
+    Estado VARCHAR(30) NOT NULL DEFAULT 'Pendiente',
+    Total DECIMAL(12,2) NOT NULL DEFAULT 0,
+    TokenAcceso VARCHAR(100) NOT NULL UNIQUE,
+    ClienteID INT UNSIGNED NOT NULL,
+    SalonID INT UNSIGNED NOT NULL,
+    CreadoEn TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (ClienteID) REFERENCES Clientes(ClienteID),
+    FOREIGN KEY (SalonID) REFERENCES SalonesLocaciones(SalonID)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 7. SERVICIOS CONTRATADOS POR EVENTO
+CREATE TABLE IF NOT EXISTS EventoServicios (
+    EventoServicioID INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    EventoID INT UNSIGNED NOT NULL,
+    ServicioID INT UNSIGNED NOT NULL,
+    Cantidad INT UNSIGNED NOT NULL DEFAULT 1,
+    PrecioUnitario DECIMAL(12,2) NOT NULL,
+    Subtotal DECIMAL(12,2) NOT NULL,
+
+    UNIQUE KEY uq_evento_servicio (EventoID, ServicioID),
+    FOREIGN KEY (EventoID) REFERENCES Eventos(EventoID),
+    FOREIGN KEY (ServicioID) REFERENCES ServiciosCatalogo(ServicioID)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 8. PERSONAL ASIGNADO A EVENTOS
+CREATE TABLE IF NOT EXISTS EventoPersonal (
+    EventoPersonalID INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    EventoID INT UNSIGNED NOT NULL,
+    PersonalID INT UNSIGNED NOT NULL,
+    Funcion VARCHAR(100),
+
+    UNIQUE KEY uq_evento_personal (EventoID, PersonalID),
+    FOREIGN KEY (EventoID) REFERENCES Eventos(EventoID),
+    FOREIGN KEY (PersonalID) REFERENCES PersonalInterno(PersonalID)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 9. PAGOS
+CREATE TABLE IF NOT EXISTS Pagos (
+    PagoID INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    EventoID INT UNSIGNED NOT NULL,
+    FechaPago DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    Monto DECIMAL(12,2) NOT NULL,
+    MetodoPago VARCHAR(50) NOT NULL,
+    Referencia VARCHAR(100),
+    Observaciones VARCHAR(255),
+
+    FOREIGN KEY (EventoID) REFERENCES Eventos(EventoID)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ROLES INICIALES
+INSERT IGNORE INTO RolesPersonal (NombreRol, Descripcion) VALUES
+('Administrador', 'Acceso completo al sistema'),
+('Coordinador', 'Gestión y coordinación de eventos'),
+('Logística', 'Personal operativo de eventos');
